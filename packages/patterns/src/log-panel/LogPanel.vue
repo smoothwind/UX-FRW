@@ -11,7 +11,8 @@ import {
   type SegmentedOption,
 } from '@ux/components'
 import type { ActivityLog, LogEntry, LogLevel } from '@ux/composables'
-import { copyText, tryUseI18n } from '@ux/services'
+import { handleCopyShortcut } from '@ux/composables'
+import { copyText, formatClockTime, formatLogEntries, formatLogEntry, tryUseI18n } from '@ux/services'
 
 const props = defineProps<{
   /** useActivityLog 实例（entries / unreadErrors / clear） */
@@ -45,11 +46,7 @@ const autoScroll = ref(true)
 const listEl = ref<HTMLElement | null>(null)
 const expanded = ref<Set<number>>(new Set())
 
-function fmt(time: number): string {
-  const d = new Date(time)
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
-}
+const fmt = formatClockTime
 
 function toggleDetail(id: number): void {
   const next = new Set(expanded.value)
@@ -88,12 +85,7 @@ onMounted(() => {
   void nextTick(scrollToBottom)
 })
 
-/* ---------- 复制（时间 [级别] 标题 + 详情；见设计方案 §4 复制格式约定） ---------- */
-
-function entryText(e: LogEntry): string {
-  const head = `${fmt(e.time)} [${e.level.toUpperCase()}] ${e.title}`
-  return e.detail ? `${head}\n${e.detail}` : head
-}
+/* ---------- 复制（时间 [级别] 标题 + 详情；格式原语见 services/clipboard） ---------- */
 
 async function writeClipboard(text: string, okMessage: string): Promise<void> {
   const ok = await copyText(text)
@@ -104,7 +96,7 @@ async function writeClipboard(text: string, okMessage: string): Promise<void> {
 }
 
 function copyEntry(e: LogEntry): void {
-  void writeClipboard(entryText(e), tr('patterns.log.copiedEntry', '已复制该条日志'))
+  void writeClipboard(formatLogEntry(e), tr('patterns.log.copiedEntry', '已复制该条日志'))
 }
 
 function copyDetail(e: LogEntry): void {
@@ -114,23 +106,12 @@ function copyDetail(e: LogEntry): void {
 
 function copyAll(): void {
   if (filtered.value.length === 0) return
-  void writeClipboard(
-    filtered.value.map(entryText).join('\n'),
-    tr('patterns.log.copiedAll', '已复制全部日志'),
-  )
-}
-
-function hasTextSelection(): boolean {
-  return (window.getSelection()?.toString() ?? '').length > 0
+  void writeClipboard(formatLogEntries(filtered.value), tr('patterns.log.copiedAll', '已复制全部日志'))
 }
 
 function onRowKeydown(e: KeyboardEvent, entry: LogEntry): void {
-  const isCopy =
-    (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C')
-  if (!isCopy || hasTextSelection()) return
-  e.preventDefault()
-  e.stopPropagation()
-  copyEntry(entry)
+  // 有文本选区/编辑控件内放行原生复制（统一实现见 composables#handleCopyShortcut）
+  handleCopyShortcut(e, () => copyEntry(entry))
 }
 
 function onRowContext(e: MouseEvent, entry: LogEntry): void {

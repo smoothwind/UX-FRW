@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { UxIcon, notify, openContextMenu } from '@ux/components'
-import { useVirtualRows } from '@ux/composables'
-import { copyText, tryUseI18n } from '@ux/services'
+import { useCopyHotkey, useVirtualRows } from '@ux/composables'
+import { copyText, formatCopyCell, formatCopyColumn, formatCopyRows, tryUseI18n } from '@ux/services'
 import type { DataTableColumn } from '../types'
 
 const props = withDefaults(
@@ -146,13 +146,7 @@ const viewIndexOf = computed(() => {
   return map
 })
 
-/** 焦点守卫：编辑控件内不接管 Ctrl+C/方向键 */
-function isEditableTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (!el) return false
-  const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true
-}
+/** 焦点守卫：编辑控件内不接管 Ctrl+C/方向键（统一实现见 composables#isEditableTarget） */
 
 function focusTable(): void {
   virtual.containerRef.value?.focus({ preventScroll: true })
@@ -213,18 +207,10 @@ function onCellClick(e: MouseEvent, row: number, col: number): void {
   selectionAnchor = row
 }
 
-/* ---------- 复制（统一走 services/clipboard，格式见设计方案 §7.1） ---------- */
+/* ---------- 复制（统一格式原语 services/clipboard，见设计方案 §6.6.11） ---------- */
 
 function cellText(value: unknown, col?: number): string {
-  const custom = col !== undefined ? props.columns[col]?.copyText : undefined
-  if (custom) return custom(value)
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
-}
-
-function rowText(cells: unknown[]): string {
-  return cells.map((v, ci) => cellText(v, ci)).join('\t')
+  return formatCopyCell(value, col !== undefined ? props.columns[col] : undefined)
 }
 
 /** 多选/整行按当前视图顺序输出，行间换行 */
@@ -254,34 +240,29 @@ function copyRows(list: number[]): void {
     rows.length > 1
       ? tr('patterns.dt.copiedRows', '已复制选中行')
       : tr('patterns.dt.copiedRow', '已复制整行')
-  void writeClipboard(rows.map(rowText).join('\n'), message)
+  void writeClipboard(formatCopyRows(rows, props.columns), message)
 }
 
 function copyColumn(col: number): void {
-  const text = sorted.value.map((r) => cellText(r.cells[col], col)).join('\n')
+  const text = formatCopyColumn(
+    sorted.value.map((r) => r.cells),
+    col,
+    props.columns,
+  )
   void writeClipboard(text, tr('patterns.dt.copiedColumn', '已复制本列'))
 }
 
+/** Ctrl+C 本地接管：有选区/编辑控件放行原生；多选行优先，其次活动单元格 */
+const onCopyKey = useCopyHotkey({
+  enabled: () => selectedRows.value.length > 0 || activeCell.value !== null,
+  onCopy: () => {
+    if (selectedRows.value.length > 0) copyRows(selectedRows.value)
+    else if (activeCell.value) copyCell(activeCell.value)
+  },
+})
+
 function onKeydown(e: KeyboardEvent): void {
-  if (isEditableTarget(e.target)) return
-  const isCopy =
-    (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C')
-  if (isCopy) {
-    // 有文本选区 → 放行浏览器原生复制（不抢宿主/编辑器的行为）
-    if ((window.getSelection()?.toString() ?? '').length > 0) return
-    if (selectedRows.value.length > 0) {
-      e.preventDefault()
-      e.stopPropagation()
-      copyRows(selectedRows.value)
-      return
-    }
-    if (activeCell.value) {
-      e.preventDefault()
-      e.stopPropagation()
-      copyCell(activeCell.value)
-    }
-    return
-  }
+  if (onCopyKey(e)) return
   switch (e.key) {
     case 'ArrowUp':
       e.preventDefault()

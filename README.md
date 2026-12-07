@@ -28,12 +28,14 @@
 ```bash
 pnpm install
 pnpm dev              # 启动 playground（令牌 / 原子组件 / 系统服务 / 布局壳 / 复合模式 五 Tab）
-pnpm check            # 全部红线校验（下面四项串联）
+pnpm check            # 全部红线校验（下面六项串联）
 pnpm check:tokens     # 令牌纪律：R1 禁裸色值 / R2 间距走令牌 / R3 禁字面量 z/圆角/字号/阴影 / R4 行级选中禁实心主色 / R5 背板模糊走材质令牌
 pnpm check:icons      # 图标纪律：语义/形状唯一 + 易困惑组合黑名单
-pnpm check:shortcuts  # 快捷键：键位唯一占用（错误）+ 保留键位（警告）
+pnpm check:shortcuts  # 快捷键：键位唯一占用 + 命令注册禁占保留键（错误）+ 菜单提示保留键（警告）
 pnpm check:i18n       # 国际化：同目录所有语言包叶子 key 完全对齐
 pnpm check:commands   # 命令：引用完整性（悬空 id）+ PlatformAdapter 契约两端比对
+pnpm check:copy       # 复制纪律：剪贴板唯一出口 / 禁手写 Ctrl+C / 格式原语 / 提示豁免 / 非键盘入口
+pnpm check:changeset  # PR 门禁：packages/*/src 改动须附 .changeset/*.md（本地自动跳过）
 pnpm typecheck        # vue-tsc 全量类型检查（packages + playground）
 pnpm test             # vitest 单元测试（headless 逻辑 + 组件交互 + 系统服务）
 pnpm test:coverage    # 单测 + 覆盖率（阈值锁定在 vitest.config.ts，低于阈值即失败）
@@ -102,6 +104,8 @@ pnpm changeset        # 记录本次改动（发版流程，见「发版流程�
 | 稳定标注 `data-ux` / `data-ux-part` / `data-ux-tab-id`（shell + patterns） | 所有布局壳/模式组件根与关键区域带稳定语义属性，作为 TourGuide 锚点、E2E 选择器与「用户描述定位」的统一约定（如 `[data-ux="titlebar"]`、`[data-ux-part="dock-left"]`、`[data-ux-part="statusbar-right"]`） |
 | `UxSplitter` | 分隔条：指针拖拽（4px 宽 + 6px 命中区）+ 键盘（←↑↓→ / Shift 加速 / Home / End）+ `role=separator` |
 | `setPlatformAdapter` / `getPlatformAdapter` / `createWebWindowControls` / `createWebClipboard` / `copyText`（services） | 宿主适配：注入 Electron/Tauri 窗控 + `closeSplash`（UxSplash 收场时关闭原生启动窗）；剪贴板统一出口 `copyText`（适配器 → `navigator.clipboard` → execCommand 降级链），`createWebClipboard` 为浏览器实现 |
+| `useCopyHotkey` / `handleCopyShortcut` / `isCopyShortcut`（composables） | 复制快捷键接管唯一实现：Ctrl/Cmd+C 判定 + 编辑控件/文本选区放行 + `preventDefault`/`stopPropagation`；组件禁止手写键位判定（check-copy CP2） |
+| `formatCopyCell` / `formatCopyRows` / `formatCopyColumn` / `formatLogEntry` / `formatLogEntries`（services） | 复制文本格式单一来源：单元格（列级 `copyText` 覆盖、null 空串、对象 JSON）、多行列间 Tab/行间换行、日志 `HH:mm:ss [级别] 标题` + 详情 |
 | `applyTheme` + `FX_SHEEN` / `FX_FROST` / `FX_METAL`（tokens） | 三主题切换（`light` / `dark` / `dark-silk` / `system`，三通道同步 + 240ms 颜色过渡）；`fx` 选项显式叠加主题无关视觉特效——sheen 丝光（`--ux-sheen-strength` 可调）/ metal 金属拉丝 / frost 磨砂（`--ux-frost-opacity` 可调，浮层 backdrop-blur） |
 
 > 图标按钮配套约定：仅图标按钮必须给 `label`（aria，红线 14），并建议用 `UxTooltip` 补充文字说明；截断文本用 `UxTooltip` 呈现全文。**单状态单图标**（红线 13）：同一按钮/触发器在同一状态下最多呈现一个图标，图标与 loading、展开箭头互斥。
@@ -131,6 +135,10 @@ pnpm changeset        # 记录本次改动（发版流程，见「发版流程�
 **国际化纪律**（check-i18n）：
 
 10. 同一 locales 目录下所有语言包的叶子 key **完全对齐**（禁缺 key / 多 key）；所有面向用户的文案一律走 i18n key，禁止散落硬编码
+
+**复制纪律**（check-copy，详见设计文档 §6.6.11）：
+
+11. **剪贴板唯一出口** `@ux/services#copyText`，禁止组件直连 `navigator.clipboard` / `execCommand('copy')`；**Ctrl+C 只允许组件内本地接管**（`@ux/composables#handleCopyShortcut`，禁止注册全局快捷键），有文本选区/编辑控件时放行原生；复制文本格式统一走 `formatCopy*` / `formatLogEntries`；菜单里的 `shortcut: 'Ctrl+C'` 仅为展示提示，须标注 `shortcut-exempt`
 
 ## 端到端测试（Playwright）
 

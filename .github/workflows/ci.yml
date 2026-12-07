@@ -23,6 +23,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # check-changeset 需要基线历史做 diff
+          fetch-depth: 0
 
       # 版本取自 package.json 的 packageManager 字段（pnpm@12.11.2），无需硬编码。
       - name: Setup pnpm
@@ -37,7 +40,12 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # 五条设计红线（令牌 / 图标 / 快捷键 / i18n / 命令）
+      # packages/*/src 源码变更必须附带 changeset（PR 专用，本地自动跳过）
+      - name: Changeset gate
+        if: github.event_name == 'pull_request'
+        run: pnpm check:changeset
+
+      # 六条设计红线（令牌 / 图标 / 快捷键 / i18n / 命令 / 复制）
       - name: Lint (design red lines)
         run: pnpm check
 

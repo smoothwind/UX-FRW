@@ -14,6 +14,14 @@ export { useVirtualRows } from './useVirtualRows'
 export type { VirtualRowsOptions } from './useVirtualRows'
 export { useActivityLog } from './useActivityLog'
 export type { ActivityLog, ActivityLogOptions, LogEntry, LogLevel } from './useActivityLog'
+export {
+  useCopyHotkey,
+  handleCopyShortcut,
+  isCopyShortcut,
+  isEditableTarget,
+  hasTextSelection,
+} from './useCopyHotkey'
+export type { CopyHotkeyOptions } from './useCopyHotkey'
 export { useNotify } from './useNotify'
 export type { NotifyApi, NotifyOptions, NotifyRecord, NotifyType } from './useNotify'
 export { useConfirm } from './useConfirm'

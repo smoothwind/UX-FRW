@@ -1,4 +1,5 @@
 import { shallowRef, type Ref } from 'vue'
+import { isEditableTarget } from '@ux/composables'
 import { getAllCommands, runCommand, type Command } from './command'
 
 const MODIFIER_ORDER = ['Ctrl', 'Shift', 'Alt', 'Meta'] as const
@@ -91,13 +92,6 @@ export function eventToShortcut(e: KeyboardEvent): string | null {
   return [...mods, normalizedKey].join('+')
 }
 
-function isEditable(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (!el) return false
-  const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
-}
-
 export interface ShortcutIssue {
   type: 'duplicate' | 'reserved'
   combo: string
@@ -176,7 +170,7 @@ export function createShortcutController(): ShortcutController {
     if (!combo) {
       return
     }
-    const inEditable = isEditable(e.target)
+    const inEditable = isEditableTarget(e.target)
     const commands = getAllCommands()
 
     for (const cmd of commands) {

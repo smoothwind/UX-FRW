@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
+import { handleCopyShortcut } from '@ux/composables'
 import { copyText, tryUseI18n } from '@ux/services'
 import UxIcon from '../icon/UxIcon.vue'
 import { openContextMenu } from '../context-menu/service'
@@ -175,16 +176,8 @@ function onKeydown(e: KeyboardEvent): void {
   const row = flatRows.value[visibleIndex(id)]
   if (!row) return
   const k = e.key
-  const isCopy =
-    (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === 'c' || k === 'C')
-  if (isCopy) {
-    // 有文本选区 → 放行浏览器原生复制；禁用节点不接管
-    if ((window.getSelection()?.toString() ?? '').length > 0 || row.node.disabled) return
-    e.preventDefault()
-    e.stopPropagation()
-    void copyNodeText(row.node)
-    return
-  }
+  // 节点 Ctrl+C 复制（有选区/编辑控件放行原生；禁用节点不接管）
+  if (handleCopyShortcut(e, () => void copyNodeText(row.node), () => !row.node.disabled)) return
   if (k === 'ArrowDown') {
     e.preventDefault()
     focusMove(id, 1)

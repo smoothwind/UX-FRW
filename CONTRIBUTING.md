@@ -10,13 +10,15 @@
 ## 一、提交前：一键门禁
 
 ```bash
-pnpm verify   # check(五条红线) + typecheck + lint + 单测 + e2e
+pnpm verify   # check(六条红线) + typecheck + lint + 单测 + e2e
 ```
 
 - 单测/体量基线见 README「质量红线」；e2e 一律用 `data-ux` / `data-ux-part` 稳定锚点，不依赖样式类与文案。
 - 令牌红线确属数据配色的场景用行内注释 `tokens-exempt` 豁免（行级生效，断言行也要加）；
-  快捷键如需避开保留键位检查用 `shortcut-exempt`（菜单展示类场景）。
-- `check-shortcuts` 对保留键位的警告（S 级）不阻断；其余 check 失败必须修复。
+  快捷键如需避开保留键位检查用 `shortcut-exempt`（仅菜单展示类场景，全局命令注册不可豁免）；
+  复制纪律确需直连剪贴板的受控场景用 `copy-exempt`（行级）。
+- `check-shortcuts` S2（非命令注册的保留键展示）为警告不阻断；S3（命令注册占用保留键）与其余 check 失败必须修复。
+- `check-changeset` 在 PR 上强制：改 `packages/*/src` 源码须附 `.changeset/*.md`（本地/主分支推送自动跳过）。
 - CI（`ci.yml`）跑同等门禁；`deploy-pages.yml` 另含 playground 发布门禁。
 
 ## 二、改动惯例

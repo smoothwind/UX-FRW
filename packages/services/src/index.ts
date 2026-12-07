@@ -38,7 +38,8 @@ export type {
   SafeAreaInsets,
 } from './platform'
 
-export { copyText } from './clipboard'
+export { copyText, formatCopyCell, formatCopyRow, formatCopyRows, formatCopyColumn, formatClockTime, formatLogEntry, formatLogEntries } from './clipboard'
+export type { CopyColumnSpec, CopyLogEntry } from './clipboard'
 
 export { checkViewportHealth, installViewportHealthWatch } from './viewport'
 export type { ViewportHealthReport, ViewportHealthWatchOptions } from './viewport'

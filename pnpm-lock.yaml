@@ -293,6 +293,9 @@ importers:
 
   packages/services:
     dependencies:
+      '@ux/composables':
+        specifier: workspace:*
+        version: link:../composables
       vue:
         specifier: ^3.5.13
         version: 3.5.44(typescript@5.9.3)

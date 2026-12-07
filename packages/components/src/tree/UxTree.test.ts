@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import UxTree from './UxTree.vue'
 import type { TreeNodeData } from './types'
+import { describeCopyContract } from '../../../../test-utils/copyContract'
 
 function freshItems(): TreeNodeData[] {
   return [
@@ -488,4 +489,16 @@ describe('UxTree 复制（Ctrl+C / 右键默认菜单）', () => {
     closeContextMenu()
     host.unmount()
   })
+})
+
+// 共享复制契约（设计方案 §6.6.11）：Ctrl+C 写入 + 有选区放行原生
+describeCopyContract({
+  name: 'UxTree',
+  mount: () =>
+    mount(UxTree, {
+      props: { items: freshItems(), ariaLabel: '对象树' },
+      attachTo: document.body,
+    }),
+  pressCopy: (w) => row(w, 'db').trigger('keydown', { key: 'c', ctrlKey: true }),
+  expected: 'Databases',
 })

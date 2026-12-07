@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import UxDataTable from './UxDataTable.vue'
 import type { DataTableColumn } from '../types'
+import { describeCopyContract } from '../../../../test-utils/copyContract'
 
 class ResizeObserverStub {
   static instances: ResizeObserverStub[] = []
@@ -418,6 +419,19 @@ describe('UxDataTable 复制（选中模型 + Ctrl+C + 右键菜单）', () => {
     // 渲染不受 copyText 影响
     expect(rowTexts(wrapper)[0][1]).toBe('10')
   })
+})
+
+// 共享复制契约（设计方案 §6.6.11）：Ctrl+C 写入 + 有选区放行原生
+describeCopyContract({
+  name: 'UxDataTable',
+  async mount() {
+    const wrapper = await mountTable()
+    await bodyRows(wrapper)[0].findAll('[role="gridcell"]')[0].trigger('click')
+    return wrapper
+  },
+  pressCopy: (wrapper) =>
+    wrapper.find('[data-ux="data-table"]').trigger('keydown', { key: 'c', ctrlKey: true }),
+  expected: '3',
 })
 
 

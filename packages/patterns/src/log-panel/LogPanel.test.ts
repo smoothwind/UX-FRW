@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import LogPanel from './LogPanel.vue'
 import { useActivityLog } from '@ux/composables'
+import { describeCopyContract } from '../../../../test-utils/copyContract'
 
 const FIXED_NOW = new Date(2026, 9, 19, 9, 5, 7).getTime()
 
@@ -244,4 +245,16 @@ describe('LogPanel 复制', () => {
 
     host.unmount()
   })
+})
+
+// 共享复制契约（设计方案 §6.6.11）：Ctrl+C 写入 + 有选区放行原生
+describeCopyContract({
+  name: 'LogPanel',
+  async mount() {
+    const { wrapper } = await mountPanel()
+    return wrapper
+  },
+  pressCopy: (wrapper) =>
+    rows(wrapper as ReturnType<typeof mount>)[0].trigger('keydown', { key: 'c', ctrlKey: true }),
+  expected: '09:05:07 [INFO] 连接已建立\nhost=127.0.0.1\nport=3306',
 })

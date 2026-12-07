@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { UxButton, UxInput, notify, openContextMenuAt } from '@ux/components'
 import { useActivityLog, type LogLevel } from '@ux/composables'
-import { useI18n } from '@ux/services'
+import { copyText, formatCopyCell, formatCopyRows, useI18n } from '@ux/services'
 import {
   EmptyState,
   ErrorState,
@@ -72,33 +72,33 @@ const bigRows: unknown[][] = (() => {
   return rows
 })()
 
+function copyToClipboard(text: string, messageKey: string): void {
+  void copyText(text).then((ok) => {
+    notify({
+      type: ok ? 'success' : 'danger',
+      message: t(ok ? messageKey : 'patterns.dt.copyFailed'),
+    })
+  })
+}
+
 function onCellContext(payload: { row: number; col: number; value: unknown; x: number; y: number }): void {
   openContextMenuAt(payload.x, payload.y, [
     {
       id: 'copy-cell',
       label: t('patterns.dt.copyCell'),
-      run: () => {
-        void navigator.clipboard
-          .writeText(payload.value === null || payload.value === undefined ? '' : String(payload.value))
-          .then(() => notify({ type: 'success', message: t('patterns.dt.copied') }))
-      },
+      run: () => copyToClipboard(formatCopyCell(payload.value, dtColumns[payload.col]), 'patterns.dt.copied'),
     },
     {
       id: 'copy-row',
       label: t('patterns.dt.copyRow'),
-      run: () => {
-        void navigator.clipboard
-          .writeText(JSON.stringify(bigRows[payload.row]))
-          .then(() => notify({ type: 'success', message: t('patterns.dt.copied') }))
-      },
+      run: () =>
+        copyToClipboard(formatCopyRows([bigRows[payload.row]], dtColumns), 'patterns.dt.copied'),
     },
   ])
 }
 
 function onRowCopy(row: number): void {
-  void navigator.clipboard
-    .writeText(JSON.stringify(bigRows[row]))
-    .then(() => notify({ type: 'success', message: t('patterns.dt.rowCopied') }))
+  copyToClipboard(formatCopyRows([bigRows[row]], dtColumns), 'patterns.dt.rowCopied')
 }
 
 /* ---------- UxConfigList（SQL 模板场景演示） ---------- */

@@ -294,6 +294,7 @@ CI R1「裸色值禁止」与「dark 适配仅限 semantic.css」两条红线）
 | `useDragSort(list)` | HTML5 DnD 封装：drag-over 插入指示线 + drop 校验后置（防守式：allow 恒真 + 落点校验 + 循环防护） | PDB 树拖拽经验 + MdReader 标签排序 |
 | `useConfirm()` | Promise 化确认框（headless 状态机）：`confirm()` 返回 `Promise<boolean>`，Esc=取消；新请求顶替未结算旧请求按取消结算；组件卸载防 await 悬挂；视图用 UxDialog 组装或自绘（P1-2 已落地） | MdReader |
 | `useNotify()` | toast 队列（headless，实例级：每窗口/每 Vue app 一份）+ `notifyOnce(key, windowMs=5000)` 去重 + 主体 `onClick` 点击回调 + duration<=0 常驻；渲染容器 aria-live=polite / 条目 role=status；UxToastHost 为官方渲染端（核心下沉至此，P1-2 已落地） | PDB notify.ts |
+| `useCopyHotkey()` / `handleCopyShortcut()` | 复制快捷键接管唯一实现：Ctrl/Cmd+C 判定 + 编辑控件/文本选区放行 + `preventDefault`/`stopPropagation`；`isCopyShortcut` / `isEditableTarget` / `hasTextSelection` 可单测，组件禁止手写键位判定（§6.6.11） | PDB 结果集/树/日志复制收敛 |
 | `useTour()` | `data-tour` 锚点 + 聚光遮罩（`box-shadow: 0 0 0 9999px`）+ 卡片定位翻转 + 键盘导航 + 剔除不可见锚点 | 两项目引导合并 |
 | `useTocObserver()` | MutationObserver + 防抖提取标题 + 滚动定位 | MdReader |
 | `useSearchText(root, scroller)` | TreeWalker 查找 + 三模式（大小写/整词/正则）+ 倒序批量替换 | MdReader useSearch |
@@ -566,6 +567,17 @@ Command { id, title, icon?, shortcut?, when?, category?, danger?, run }
 5. **移动端**：触屏无 Ctrl+C，复制必须另有右键/长按或显式按钮入口（加速器不是唯一路径，见移动端规范）。
 6. **语义一致**：同一动作在快捷键、右键菜单、工具栏使用同一图标与文案，菜单项以 `shortcut: 'Ctrl+C'` 展示提示（`shortcut-exempt` 标注，非全局注册）。
 
+**强制手段（四层，CI 可判定部分全部前移）**：
+
+| 层 | 实现 | 约束 |
+|----|------|------|
+| 原语 | `@ux/composables#handleCopyShortcut` / `useCopyHotkey`（`isCopyShortcut` / `isEditableTarget` / `hasTextSelection`） | 键位判定、选区放行、编辑控件守卫只有一处；组件禁止手写 `e.key === 'c'` |
+| 原语 | `@ux/services#formatCopyCell / formatCopyRow(s) / formatCopyColumn / formatLogEntry / formatLogEntries` | Tab/换行/null/JSON 处理只有一处；组件禁止 `.join('\t')` / `.join('\n')` 拼复制文本 |
+| 静态检查 | `scripts/check-copy.mjs`（CP1–CP6）+ `check-shortcuts` S3 | CP1 禁直连剪贴板 / CP2 禁手写 Ctrl+C / CP3 禁手拼格式 / CP4 菜单提示须 `shortcut-exempt` / CP5 失败提示走 i18n / CP6 须有非键盘入口（警告）；S3 命令注册占用保留键位 = 错误（豁免无效） |
+| 契约测试 | `test-utils/copyContract.ts#describeCopyContract` | 每个可复制组件跑同一套断言（Ctrl+C 写入 + 有选区放行） |
+
+> 行为语义（原值 vs 展示值、追加日志保选区、移动端体验）静态扫描无法可靠判定，由契约测试与 E2E 兜底，不硬造正则。
+
 ### 6.7 侧栏列表/文件浏览器布局规范（TerminalX SFTP 沉淀）
 
 侧栏内的路径型浏览器（SFTP / 日志目录 / 备份文件等）统一为「位置带 → 工具带 → 列表带 → 传输带」四带结构，全部消费 band 令牌，禁止功能无分组平铺成按钮堆：
@@ -587,11 +599,12 @@ Command { id, title, icon?, shortcut?, when?, category?, danger?, run }
 |------|------|
 | `check-tokens` ✅ | R1 禁裸 hex（`tokens-exempt` 豁免）；R2 间距 >4px 必须走 `--ux-sp-*`；R3 禁字面量 z-index/圆角/字号/阴影；R4 行级选择器（`*__row`/`tr`/`role=row|option|treeitem|…`）禁 `--ux-bg-selected`，选中态只准 `--ux-accent-subtle` + `--ux-accent-fg` |
 | `check-i18n` ✅ | zh-CN/en 叶子 key 递归对齐，缺失即失败 |
-| `check-shortcuts` ✅ | 注册表内冲突检测 + 与保留键位表（浏览器/Ctrl+K 命令面板/编辑器惯例）比对 |
+| `check-shortcuts` ✅ | S1 注册表内冲突检测；S2 保留键位（菜单展示提示可 `shortcut-exempt` 豁免）；**S3 `registerCommand` / `Command[]` 全局注册占用保留键位 = 错误（豁免无效）** |
+| `check-copy` ✅ | CP1 禁直连 `navigator.clipboard`/`execCommand('copy')`（唯一出口 `copyText`）；CP2 禁手写 Ctrl+C（走 `handleCopyShortcut`）；CP3 禁手拼复制格式；CP4 菜单 `Ctrl+C` 提示须 `shortcut-exempt`；CP5 失败提示走 i18n；CP6 无键盘入口警告 |
 | `check-commands` | 模板/代码中引用的 `command:xxx` 必须在注册表或声明文件中存在；PlatformAdapter 契约两端签名比对 |
 | `check-icons` ✅ | 图标注册表一对一映射校验：同一 iconId 绑定多个语义、或同一语义注册多个 iconId 即失败；易困惑组合黑名单（`×` 绑定删除、箭头双义等）直接拦截（红线 13/14） |
 | 测试 | composables 单测覆盖（`useDockLayout`/`useTabs`/`useFocusTrap` 等）；原子组件渲染 + 交互测试（@vue/test-utils）；a11y 断言（role/aria-label 存在性）。覆盖率阈值锁定在 `vitest.config.ts`（statements/lines/branches/functions），低于阈值 CI 失败；shell / patterns 组件全部补盲 |
-| `changesets` ✅ | `@ux/*` 版本号与 CHANGELOG 单一来源：`pnpm changeset` 记录改动并随功能提交；`master` 推送后 `release.yml` 自动开「版本 PR」，合并即完成发版（`updateInternalDependencies: patch` 联动内部依赖；`@ux/playground` 忽略；npm 发布需另配 `NPM_TOKEN`） |
+| `changesets` ✅ | `@ux/*` 版本号与 CHANGELOG 单一来源：`pnpm changeset` 记录改动并随功能提交；`master` 推送后 `release.yml` 自动开「版本 PR」，合并即完成发版（`updateInternalDependencies: patch` 联动内部依赖；`@ux/playground` 忽略；npm 发布需另配 `NPM_TOKEN`）。**PR 门禁 `check-changeset`：改 `packages/*/src` 源码未附 `.changeset/*.md` 即失败** |
 | 体积红线 | `scripts/size-report.mjs --check`：gzip 总量超 `scripts/size-budget.json` 预算 + 2KB 余量即失败；膨胀合理时 `--update` 刷新基准并随 PR 评审 |
 | 无障碍（axe-core）✅ | `e2e/a11y.spec.ts` 对浅色主页面 / 组件分区、暗色组件分区、命令面板跑 axe，阻断 serious/critical 违规；令牌按 WCAG AA（≥4.5:1）校准 `--ux-fg-subtle`、`--ux-*-fg`、`--ux-accent-fg` |
 | E2E（Playwright）✅ | 真实浏览器验证单元测试覆盖不到的行为：分区切换 / 主题·语言持久化 / Ctrl+K 命令面板 / 菜单按钮与页签方向键 / 浮层开合与外部点击 / 对话框焦点陷阱 / 10 万行虚拟滚动与排序 / 首次访问导览。选择器一律用 `data-ux`、`data-ux-part` 锚点（不依赖样式类与文案）；config 以 `storageState` 预置导览完成标记，导览行为单独覆盖 |
