@@ -406,3 +406,86 @@ describe('UxTree 指针拖拽兜底（Tauri/WebView2 无 HTML5 DnD）', () => {
     expect(w.emitted('node-move')).toBeUndefined()
   })
 })
+
+describe('UxTree 复制（Ctrl+C / 右键默认菜单）', () => {
+  function stubClipboard() {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    return writeText
+  }
+
+  it('聚焦节点 Ctrl+C 复制 label；copyText 可覆盖（全路径）', async () => {
+    const writeText = stubClipboard()
+    const items = freshItems()
+    items[0].copyText = 'public.users'
+    const w = mountTree({ items })
+
+    await row(w, 'db').trigger('keydown', { key: 'c', ctrlKey: true })
+    expect(writeText).toHaveBeenLastCalledWith('public.users')
+
+    await row(w, 'lost').trigger('keydown', { key: 'c', ctrlKey: true })
+    expect(writeText).toHaveBeenLastCalledWith('Archive')
+  })
+
+  it('有文本选区或禁用节点时不接管 Ctrl+C', async () => {
+    const writeText = stubClipboard()
+    const w = mountTree()
+
+    vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => 'picked',
+    } as unknown as Selection)
+    await row(w, 'db').trigger('keydown', { key: 'c', ctrlKey: true })
+    expect(writeText).not.toHaveBeenCalled()
+
+    vi.restoreAllMocks()
+    await row(w, 'off').trigger('keydown', { key: 'c', ctrlKey: true })
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('右键默认注入「复制节点名」；contextMenu=false 完全交给业务', async () => {
+    const writeText = stubClipboard()
+    const { UxContextMenuHost, closeContextMenu } = await import('@ux/components')
+    const w = mountTree({ expanded: ['db'] })
+    const host = mount(UxContextMenuHost, { attachTo: document.body })
+
+    await row(w, 'users').trigger('contextmenu')
+    await nextTick()
+    const items = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'),
+    )
+    expect(items.map((el) => el.querySelector('.ux-menu__item-label')?.textContent?.trim())).toEqual([
+      '复制节点名',
+    ])
+    items[0].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('users'))
+
+    closeContextMenu()
+    host.unmount()
+
+    const w2 = mountTree({ copyMenu: false, expanded: ['db'] })
+    await row(w2, 'users').trigger('contextmenu')
+    await nextTick()
+    expect(document.querySelector('[role="menu"]')).toBeNull()
+    // 事件仍然上报，业务自行承接
+    expect(w2.emitted('node-contextmenu')).toHaveLength(1)
+  })
+
+  it('contextMenu 传入函数时用业务菜单覆盖默认项', async () => {
+    const { UxContextMenuHost, closeContextMenu } = await import('@ux/components')
+    const w = mountTree({
+      contextMenu: (node: TreeNodeData) => [{ id: 'custom', label: `打开 ${node.label}` }],
+      expanded: ['db'],
+    })
+    const host = mount(UxContextMenuHost, { attachTo: document.body })
+    await row(w, 'users').trigger('contextmenu')
+    await nextTick()
+    const items = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'),
+    )
+    expect(items.map((el) => el.querySelector('.ux-menu__item-label')?.textContent?.trim())).toEqual([
+      '打开 users',
+    ])
+    closeContextMenu()
+    host.unmount()
+  })
+})

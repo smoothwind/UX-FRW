@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { UxButton, UxIcon, notify } from '@ux/components'
-import { tryUseI18n } from '@ux/services'
+import { copyText, tryUseI18n } from '@ux/services'
 import { looksLikeConnError } from './looks-like-conn-error'
 
 const props = withDefaults(
@@ -41,12 +41,9 @@ const heading = computed(() => {
 })
 
 async function copyDetail(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(props.error)
-    notify({ type: 'success', message: tr('patterns.error.copied', '错误详情已复制') })
-  } catch {
-    notify({ type: 'danger', message: tr('patterns.error.copyFailed', '复制失败') })
-  }
+  const ok = await copyText(props.error)
+  if (ok) notify({ type: 'success', message: tr('patterns.error.copied', '错误详情已复制') })
+  else notify({ type: 'danger', message: tr('patterns.error.copyFailed', '复制失败') })
 }
 </script>
 

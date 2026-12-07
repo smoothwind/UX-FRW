@@ -1,12 +1,15 @@
 import { shallowRef } from 'vue'
-import type { IconId } from '@ux/components'
 
 export interface Command {
   /** 全局唯一 id，如 'file.save' / 'conn.reconnect' */
   id: string
   /** 标题（i18n key 或字面量） */
   title: string
-  icon?: IconId
+  /**
+   * 图标 id（字符串收口：services 位于 components 下层，不反向依赖图标注册表；
+   * 取值仍由业务使用 IconId 类型约束）。
+   */
+  icon?: string
   /** 规范键序，如 'Ctrl+K'（大小写/顺序任意，运行时归一化） */
   shortcut?: string
   /** 能力表达式：返回 false 时命令不可用（能力驱动显隐） */

@@ -91,17 +91,17 @@ pnpm changeset        # 记录本次改动（发版流程，见「发版流程�
 | `ErrorState`（patterns） | `role=alert`；`looksLikeConnError` 启发式自动区分 重试/重连；`summary` 一行可操作摘要 + 原始详情折叠展开；复制详情（clipboard+toast）；可选查看日志 |
 | `SettingsShell`（patterns） | 左分类导航（`aria-current` + ↑↓/Home/End）+ 右内容插槽 + footnote「即时生效」；窄屏横排 |
 | `TourGuide`（patterns） | 聚光遮罩（锚点外扩 6px）+ 无锚点整屏暗化居中；不可见锚点剔除；←→/Enter/Esc；storageKey 记忆；expose `start()`；`auto=false` 关闭自动启动（纯按钮触发） |
-| `UxDataTable`（patterns） | 10 万行虚拟滚动（useVirtualRows 固定行高窗口）；表头排序（null 恒排首、保持原始行号、`aria-sort`）；单元格右键坐标 + 双击复制行 |
+| `UxDataTable`（patterns） | 10 万行虚拟滚动（useVirtualRows 固定行高窗口）；表头排序（null 恒排首、保持原始行号、`aria-sort`）；活动单元格 + roving 键盘（↑↓←→/Home/End）；Ctrl+C 复制单元格（焦点守卫，有选区放行原生）；右键复制单元格/整行/本列 + 表头复制列名/本列值；`selectable` 开启 Ctrl/Shift 行多选；列级 `copyText` 覆盖复制取值（原值 vs 展示值解耦）；双击复制整行 |
 | `UxConfigList`（patterns） | 配置目录化编辑器：分组折叠（disclosure aria）+ facet 多选（UxFilterChips）+ 覆盖状态筛选 + 三路搜索 + 筛选反馈条（条件×匹配数+清除）+ 空态语义区分 + 脏跟踪 + 批量保存/恢复（保存仅携带非空覆盖）；展开状态经 `storageKey` → createPreferences 记忆，默认展开有覆盖的组；条目 usage 主标题、key 降级 meta（可读性优先） |
 | `useVirtualRows`（composables） | 固定行高虚拟窗口：overscan + ResizeObserver 视口测量 + rAF 滚动节流 |
-| `UxTree`（components） | 树形控件（APG Tree View）：↑↓/←→（展开·进子级·回父级）/Home/End/Enter/首字母 + roving tabindex；`role=tree/treeitem` + `aria-level/expanded/selected`；搜索过滤（命中保留祖先链并强制展开）；懒加载（`lazyLoad` 结果缓存于组件内部，loading 态）；右键 `node-contextmenu`（业务用 `openContextMenuAt` 承接）、双击 `node-dblclick` 上报（`{ node, event }`；双击目录仍切换展开，业务可据此「打开」）；拖拽防守式校验（`canDrop` + 内建禁拖自身/自身子树，before/after/inside 三区投放指示）；`status` 三态红点/灰化 + `badge` 计数角标（99+ 封顶）；`data-ux="tree"` |
+| `UxTree`（components） | 树形控件（APG Tree View）：↑↓/←→（展开·进子级·回父级）/Home/End/Enter/首字母 + roving tabindex；`role=tree/treeitem` + `aria-level/expanded/selected`；搜索过滤（命中保留祖先链并强制展开）；懒加载（`lazyLoad` 结果缓存于组件内部，loading 态）；右键 `node-contextmenu`（业务用 `openContextMenuAt` 承接）+ 默认注入「复制节点名」菜单（`copyMenu=false` 关闭，`contextMenu(node)` 自定义）；Ctrl+C 复制选中节点（`copyText` 可覆盖为全路径，禁选样式下的唯一复制路径）；双击 `node-dblclick` 上报（`{ node, event }`；双击目录仍切换展开，业务可据此「打开」）；拖拽防守式校验（`canDrop` + 内建禁拖自身/自身子树，before/after/inside 三区投放指示）；`status` 三态红点/灰化 + `badge` 计数角标（99+ 封顶）；`data-ux="tree"` |
 | `useActivityLog`（composables） | 活动日志环形缓冲（会话内存）：`limit` 上限、`unreadErrors` 未读错误累计、`markOpened` 清零、`clear`；配 `LogPanel` |
-| `LogPanel`（patterns） | 活动日志面板：级别过滤（全部/错误/警告/信息）+ 计数 chip + 自动滚动（上翻暂停）+ 行展开完整详情 + 清空 |
+| `LogPanel`（patterns） | 活动日志面板：级别过滤（全部/错误/警告/信息）+ 计数 chip + 自动滚动（上翻暂停）+ 行展开完整详情 + 清空；复制行右键「复制此条日志/详情」+ 行内 Ctrl+C + 工具栏「复制全部」（按当前过滤集），追加日志不破坏已有文本选区 |
 | `UxSplash`（patterns） | 启动页：亮点聚点 → SVG 描边旋转扫出窗体 → 内容落位 → 整体淡出四阶段出场；`waiting` 巡游等宿主 `finish()`、`minDuration` 最短展示、Esc 跳过、reduced-motion 直达；收场调 `PlatformAdapter.closeSplash` 关闭原生启动窗 |
 | `openContextMenuAt(x, y, items)`（components） | 坐标版右键菜单（虚拟滚动/画布场景） |
 | 稳定标注 `data-ux` / `data-ux-part` / `data-ux-tab-id`（shell + patterns） | 所有布局壳/模式组件根与关键区域带稳定语义属性，作为 TourGuide 锚点、E2E 选择器与「用户描述定位」的统一约定（如 `[data-ux="titlebar"]`、`[data-ux-part="dock-left"]`、`[data-ux-part="statusbar-right"]`） |
 | `UxSplitter` | 分隔条：指针拖拽（4px 宽 + 6px 命中区）+ 键盘（←↑↓→ / Shift 加速 / Home / End）+ `role=separator` |
-| `setPlatformAdapter` / `getPlatformAdapter` / `createWebWindowControls`（services） | 宿主适配：注入 Electron/Tauri 窗控 + `closeSplash`（UxSplash 收场时关闭原生启动窗）；内置浏览器模拟适配器供预览 |
+| `setPlatformAdapter` / `getPlatformAdapter` / `createWebWindowControls` / `createWebClipboard` / `copyText`（services） | 宿主适配：注入 Electron/Tauri 窗控 + `closeSplash`（UxSplash 收场时关闭原生启动窗）；剪贴板统一出口 `copyText`（适配器 → `navigator.clipboard` → execCommand 降级链），`createWebClipboard` 为浏览器实现 |
 | `applyTheme` + `FX_SHEEN` / `FX_FROST` / `FX_METAL`（tokens） | 三主题切换（`light` / `dark` / `dark-silk` / `system`，三通道同步 + 240ms 颜色过渡）；`fx` 选项显式叠加主题无关视觉特效——sheen 丝光（`--ux-sheen-strength` 可调）/ metal 金属拉丝 / frost 磨砂（`--ux-frost-opacity` 可调，浮层 backdrop-blur） |
 
 > 图标按钮配套约定：仅图标按钮必须给 `label`（aria，红线 14），并建议用 `UxTooltip` 补充文字说明；截断文本用 `UxTooltip` 呈现全文。**单状态单图标**（红线 13）：同一按钮/触发器在同一状态下最多呈现一个图标，图标与 loading、展开箭头互斥。

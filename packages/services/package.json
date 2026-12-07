@@ -22,7 +22,6 @@
     }
   },
   "dependencies": {
-    "@ux/components": "workspace:*",
     "vue": "^3.5.13"
   }
 }

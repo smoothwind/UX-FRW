@@ -343,9 +343,12 @@ interface Platform {
   logError(e: unknown): void                // 落盘 userData/logs/
   applyWindowMaterial(o: WindowMaterialOptions): Promise<void>  // §11.5 原生窗口材质（可选扩展位）
   registerToastIdentity(o: ToastIdentityOptions): Promise<void> // §11.6 Windows AUMID 通知身份（可选扩展位）
+  clipboard?: { writeText(t: string): Promise<void>; readText?(): Promise<string> } // 剪贴板（Tauri/Electron 原生出口；web 省略）
   // ... 全部能力显式声明，未声明的能力 = 编译期不可用
 }
 ```
+
+> 剪贴板统一走 `@ux/services#copyText`：`PlatformAdapter.clipboard` → `navigator.clipboard` → execCommand 兜底；组件不直接触碰 `navigator.clipboard`，失败经 `notify` 统一提示。
 
 ### 6.3 @ux/components（原子组件清单，全部样式仅消费语义令牌）
 
@@ -364,8 +367,8 @@ interface Platform {
 | `UxPopover` ✅ | 通用锚定浮层（非菜单类）：默认插槽=触发元素（点击开合，`trigger="manual"` 纯 API）+ `#content` 插槽；`useOverflowPosition` 视口翻转 + 钳制 + `matchTriggerWidth`；外部点击 / Esc 关闭（可分别开关）；`role`/`ariaLabel`/`focusOnOpen`；`v-model:open` 可选受控 + expose `open()/close()/toggle()` |
 | `UxToastHost` | aria-live、四语义色、可点击动作按钮、notifyOnce 集成 |
 | `UxTabs` | role=tablist、dirty 圆点、中键关闭、拖拽排序、溢出滚动；页签状态三态 `status`（on/lost 红/off 灰化）+ `subtitle` 双行 + `accent` 标识色点（SPEC-UI-22）；`#actions` 插槽在页签栏右侧追加动作区（页签列表/分屏控件图标化 `act-split` / `act-split-stack` / `act-unsplit`，SPEC-UI-27） |
-| `UxTree` | 懒加载 + 搜索过滤 + 右键菜单集成 + 状态角标 + 拖拽（防守式校验）；**内建指针拖拽兜底**：Tauri(Windows) 等 HTML5 DnD 被宿主接管的环境里，指针手势（≥5px 阈值）直接驱动同一套 dragId/dropMarker 状态，`pointercancel`（原生接管信号）自动让位，触屏排除（见 §11.1） |
-| `UxDataTable` | **单一实现双模式**：行数 ≤600 全渲染 / >600 自动虚拟滚动（同一套 API，终结 PDB 双表格路径）；列宽拖拽、列显隐、列值筛选、右键菜单、单元格复制 |
+| `UxTree` | 懒加载 + 搜索过滤 + 右键菜单集成 + 状态角标 + 拖拽（防守式校验）；**内建指针拖拽兜底**：Tauri(Windows) 等 HTML5 DnD 被宿主接管的环境里，指针手势（≥5px 阈值）直接驱动同一套 dragId/dropMarker 状态，`pointercancel`（原生接管信号）自动让位，触屏排除（见 §11.1）；**复制**：聚焦节点 Ctrl+C 复制 `copyText ?? label`，右键默认注入「复制节点名」（`copyMenu=false` 关闭，`contextMenu(node)` 自定义）——`.ux-tree` 为 `user-select: none`，内置复制是唯一可行路径（§6.6.11） |
+| `UxDataTable` | **单一实现双模式**：行数 ≤600 全渲染 / >600 自动虚拟滚动（同一套 API，终结 PDB 双表格路径）；列宽拖拽、列显隐、列值筛选、右键菜单；**复制与选中**：活动单元格（roving ↑↓←→/Home/End）+ Ctrl+C + 右键复制单元格/整行/本列 + 表头复制列名/本列值；`selectable` 开启行多选；虚拟滚动下复制取 `rows` 矩阵而非 DOM；列级 `copyText` 覆盖复制取值（§6.6.11） |
 | `UxTabList` ✅ | 页签列表 popover（供页签栏 `#actions` 使用）：过滤输入 + 选项（accent 色点 / icon / title / subtitle / close 按钮）+ 当前项高亮 + ↑↓/Enter/Esc + `useOverflowPosition` 视口翻转（SPEC-UI-27） |
 | `UxSplitter` | 面板间分隔条，双击复位 |
 | `UxIcon` | **自绘图标注册表**（`registry.json`）：iconId 四族前缀命名——`obj-*` 对象 / `act-*` 动作 / `st-*` 状态 / `file-*` 文件类型细分（category 归 obj）；**语义唯一注册**：iconId ↔ 语义一对一，同名禁二义、同义禁双形（红线 13/14 的执行点），`check-icons` CI 校验唯一性与易困惑黑名单。范围定位：自绘最小集覆盖框架与工具型应用高频语义；应用专属图标由业务侧按同规范自扩（沿用 `obj-/act-/st-` 分类 + `check-icons` 纳管），不承诺 lucide 全集映射。**实心态变体**（2026-11-26）：`-fill` 后缀 id + `fill: true` entry，evenodd 复合路径挖空字形、`fill=currentColor`/`stroke=none` 渲染；语义登记「xx（选中态实心）」——规则 13「允许随状态切换更换图标」的状态变体口径，同图形禁令（C2）仍要求与描边版造型可区分 |
@@ -407,7 +410,7 @@ interface Platform {
 | `ErrorState` | 错误信息 + 分类动作（重试/重连/复制详情/查看日志），连接类错误启发式识别（PDB looksLikeConnError）；`summary` 一行可操作摘要 + 原始详情默认折叠·可展开（原始文本入日志，SPEC-CONN-1） |
 | `SettingsShell` | 左分类导航（aria-current）+ 右内容卡片 + footnote「即时生效」提示 + 响应式窄屏横排；预设方案机制 |
 | `TourGuide` | 聚光遮罩 + 卡片智能定位 + 键盘导航 + localStorage 记忆 + 不可见锚点剔除；`auto=false` 支持纯按钮触发；锚点默认复用组件稳定标注（`data-ux` / `data-ux-part`） |
-| `LogPanel` ✅ | 活动日志：级别过滤（全部/错误/警告/信息，复用 UxSegmented）+ 计数 chip + 自动滚动（上翻暂停）+ 行展开完整详情 + 清空；数据由 `useActivityLog` 环形缓冲提供（SPEC-UI-23 日志面板） |
+| `LogPanel` ✅ | 活动日志：级别过滤（全部/错误/警告/信息，复用 UxSegmented）+ 计数 chip + 自动滚动（上翻暂停）+ 行展开完整详情 + 清空；**复制**：行右键「复制此条日志/详情」+ 行内 Ctrl+C + 工具栏「复制全部」（当前过滤集），格式 `HH:mm:ss [级别] 标题\n详情`；自动追加不破坏已有选区（§6.6.11）；数据由 `useActivityLog` 环形缓冲提供（SPEC-UI-23 日志面板） |
 | `UxConfigList` ✅ | 配置目录化编辑器（提炼自 PersonalDb SQL 模板设置页改版）：分组折叠（组头 disclosure `aria-expanded`/`aria-controls` + 完整 aria-label「名称 + 条数 + 覆盖数」）+ facet 多选（UxFilterChips）+ 覆盖状态（UxSegmented）+ 搜索（key/用途/值三路）+ 筛选反馈条（criteria × 匹配数 + 清除）+ 空态语义区分（filtered 变体 + 清除动作）+ 脏跟踪（未保存计数）+ 批量保存/恢复（确认归宿主，保存仅携带非空覆盖）；展开状态记忆：`storageKey` → createPreferences 版本化存储，默认展开「有覆盖」的组、无覆盖展开首组；条目 usage 为主标题、key 降级 meta 行（可读性优先），facet 筛选生效时隐藏 tag 徽标降噪 |
 | `UxSplash` ✅ | 启动页出场：亮点聚点 → SVG 描边旋转扫出窗体（亮点经 `getPointAtLength` 骑在描边头部，同一参数驱动天然同步）→ 内容落位 → 整体淡出；`waiting` 模式亮点沿轮廓巡游等待宿主 `finish()`；`minDuration` 最短展示；Esc 跳过；`prefers-reduced-motion` 直达落位；收场调用 `PlatformAdapter.closeSplash` 关闭宿主原生启动窗 |
 | `WelcomePane` | 1-2-3 步骤引导卡（首启无数据时） |
@@ -542,6 +545,26 @@ Command { id, title, icon?, shortcut?, when?, category?, danger?, run }
 - ✅ **验证**：上下文菜单全类型渲染 + 键盘导航 + 子菜单层级 + 复选/单选实时勾选且不关闭 + 禁用项可聚焦；菜单栏 ←→ 单步切换 + ↓ 进入下拉 + 二级子菜单 + Enter 选中关闭 + Esc 关闭。
 - ✅ **菜单纪律与交互强化**：`check-commands`（C1 命令引用完整性 + C2 PlatformAdapter 契约比对）已接入 `pnpm check`；子菜单 hover 意图延迟走廊（`useHoverIntent` ~120ms，双向延迟切换 / 收起，跨越项不闪切）；`Shift+F10` / 菜单键显式绑定（原生事件优先，下一拍未见原生则在聚焦元素上兜底合成 `contextmenu`，仍走「单入口」）。
 - ⬜ **待补齐**：菜单项 `{ command }` 引用命令注册表的内置映射（当前由应用层按注册表映射生成 `MenuItem[]`，组件层不反向依赖 services，见 §6.6.4）。
+
+#### 6.6.11 复制交互约定（Ctrl+C / 右键复制）
+
+**判据**：内容是用户会带走的文本/数据 + 有明确选中/活动对象 + 剪贴板是自然出口；编辑控件（原生支持）与纯装饰/壳容器不内置。**禁选组件例外**：文本被 `user-select: none` 禁选的展示组件（如 `UxTree`）必须内置复制，原生路径已不可用。
+
+| 组件 | 复制粒度 | 入口 |
+|------|---------|------|
+| `UxDataTable` | 单元格 / 整行 / 多选行 / 本列 | Ctrl+C、右键菜单、表头菜单、双击整行 |
+| `LogPanel` | 单条（标题+详情）/ 详情 / 全部（当前过滤集） | 行 Ctrl+C、行/详情右键、工具栏按钮 |
+| `UxTree` | 节点 `copyText ?? label` | 节点 Ctrl+C、右键默认菜单 |
+| `ErrorState` | 错误详情 | 已有按钮（随 `copyText` 收口） |
+
+**实现红线**：
+
+1. **剪贴板统一出口**：一律走 `@ux/services#copyText`（适配器 → `navigator.clipboard` → execCommand），禁止组件直连 `navigator.clipboard`；失败统一 `notify`。
+2. **Ctrl+C 仅组件内本地接管**：`Ctrl+C` 已在 `RESERVED_SHORTCUTS`，**禁止注册为全局快捷键**；接管条件 = 焦点在组件内 + 无文本选区（有选区放行原生复制）+ 有选中/活动对象 + 未禁用，且 `preventDefault` 后不再冒泡。
+3. **复制格式**：单元格取原值（`copyText` 可覆盖；缺省 null/undefined → 空串、对象 JSON.stringify）；整行/多选行按视图列序 **Tab** 分隔、行间 **换行**（Excel 惯例）；列值每行一条；日志 `HH:mm:ss [级别] 标题\n详情`。
+4. **虚拟滚动**：复制多行/整列取数据矩阵（`rows`），不取 DOM 可见行。
+5. **移动端**：触屏无 Ctrl+C，复制必须另有右键/长按或显式按钮入口（加速器不是唯一路径，见移动端规范）。
+6. **语义一致**：同一动作在快捷键、右键菜单、工具栏使用同一图标与文案，菜单项以 `shortcut: 'Ctrl+C'` 展示提示（`shortcut-exempt` 标注，非全局注册）。
 
 ### 6.7 侧栏列表/文件浏览器布局规范（TerminalX SFTP 沉淀）
 

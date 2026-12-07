@@ -191,7 +191,26 @@
       "copyCell": "Copy Cell",
       "copyRow": "Copy Row (JSON)",
       "copied": "Copied",
-      "rowCopied": "Row JSON copied"
+      "rowCopied": "Row JSON copied",
+      "copyRowMenu": "Copy Row",
+      "copyColumn": "Copy Column",
+      "copyColumnName": "Copy Column Name",
+      "copyColumnValues": "Copy Column Values",
+      "copiedCell": "Cell copied",
+      "copiedRow": "Row copied",
+      "copiedRows": "Selected rows copied",
+      "copiedColumn": "Column copied",
+      "copiedColumnName": "Column name copied",
+      "copyFailed": "Copy failed"
+    },
+    "log": {
+      "copyEntry": "Copy This Entry",
+      "copyDetail": "Copy Log Detail",
+      "copyAll": "Copy All",
+      "copiedEntry": "Log entry copied",
+      "copiedDetail": "Log detail copied",
+      "copiedAll": "All logs copied",
+      "copyFailed": "Copy failed"
     },
     "splash": {
       "label": "Application starting",
@@ -262,5 +281,12 @@
     "deleted": "Record deleted",
     "rebound": "Shortcut updated to {keys}",
     "resetKey": "Shortcut reset to default"
+  },
+  "components": {
+    "tree": {
+      "copyNode": "Copy Node Name",
+      "copied": "Node name copied",
+      "copyFailed": "Copy failed"
+    }
   }
 }

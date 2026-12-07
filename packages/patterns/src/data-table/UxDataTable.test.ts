@@ -258,3 +258,166 @@ describe('UxDataTable 行高令牌模式（§3.2，rowHeight 缺省消费 --ux-r
     wrapper.unmount()
   })
 })
+
+describe('UxDataTable 复制（选中模型 + Ctrl+C + 右键菜单）', () => {
+  beforeEach(() => {
+    ResizeObserverStub.instances = []
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function stubClipboard() {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    return writeText
+  }
+
+  function keydownCtrlC(wrapper: VueWrapper) {
+    return wrapper.find('[data-ux="data-table"]').trigger('keydown', { key: 'c', ctrlKey: true })
+  }
+
+  it('单击单元格后 Ctrl+C 复制原值（null 复制为空串）', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable()
+
+    // 视图顺序 [3,1,2,4]：第 3 行 id=2 / score=null
+    const cells = bodyRows(wrapper)[2].findAll('[role="gridcell"]')
+    await cells[0].trigger('click')
+    await keydownCtrlC(wrapper)
+    expect(writeText).toHaveBeenLastCalledWith('2')
+
+    await cells[1].trigger('click')
+    await keydownCtrlC(wrapper)
+    expect(writeText).toHaveBeenLastCalledWith('')
+  })
+
+  it('有文本选区时不接管 Ctrl+C（放行浏览器原生复制）', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable()
+    await bodyRows(wrapper)[0].findAll('[role="gridcell"]')[0].trigger('click')
+
+    vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => 'selected text',
+    } as unknown as Selection)
+    await keydownCtrlC(wrapper)
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('双击复制整行（Tab 分隔），同时保留 rowCopy 事件', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable()
+
+    await bodyRows(wrapper)[0].findAll('[role="gridcell"]')[0].trigger('dblclick')
+    expect(writeText).toHaveBeenCalledWith('3\t30')
+    expect(wrapper.emitted('rowCopy')?.[0]).toEqual([0])
+  })
+
+  it('selectable：Ctrl+单击多选行后 Ctrl+C 按视图顺序整行复制', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable({ selectable: true })
+
+    const rows = bodyRows(wrapper)
+    await rows[0].findAll('[role="gridcell"]')[0].trigger('click', { ctrlKey: true })
+    await rows[1].findAll('[role="gridcell"]')[0].trigger('click', { ctrlKey: true })
+    await rows[2].findAll('[role="gridcell"]')[0].trigger('click', { ctrlKey: true })
+    expect(rows[0].classes()).toContain('is-selected')
+    expect(rows[1].classes()).toContain('is-selected')
+
+    await keydownCtrlC(wrapper)
+    expect(writeText).toHaveBeenLastCalledWith('3\t30\n1\t10\n2\t')
+  })
+
+  it('方向键移动活动单元格并按原始行号定位（排序后仍稳定）', async () => {
+    stubClipboard()
+    const wrapper = await mountTable()
+    const table = wrapper.find('[data-ux="data-table"]')
+
+    await table.trigger('keydown', { key: 'ArrowDown' })
+    await table.trigger('keydown', { key: 'ArrowRight' })
+    const active = wrapper.find('.ux-dt__td.is-active')
+    // 视图第 2 行（原始 index 1）+ 第 2 列
+    expect(active.text()).toBe('10')
+  })
+
+  it('表头右键菜单：复制列名 / 复制本列值 / 取消排序', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable()
+    const { UxContextMenuHost, closeContextMenu } = await import('@ux/components')
+    const host = mount(UxContextMenuHost, { attachTo: document.body })
+
+    const header = wrapper.findAll('[role="columnheader"]')[0]
+    await header.trigger('contextmenu')
+    await nextTick()
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'))
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['复制列名', '复制本列值', '取消排序'])
+    // 未排序时「取消排序」禁用
+    expect(items[2].disabled).toBe(true)
+
+    items[0].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('id'))
+
+    await header.trigger('contextmenu')
+    await nextTick()
+    const again = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'))
+    again[1].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('3\n1\n2\n4'))
+
+    closeContextMenu()
+    host.unmount()
+  })
+
+  it('单元格右键菜单：复制单元格 / 复制整行 / 复制本列', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable()
+    const { UxContextMenuHost, closeContextMenu } = await import('@ux/components')
+    const host = mount(UxContextMenuHost, { attachTo: document.body })
+
+    const cell = bodyRows(wrapper)[1].findAll('[role="gridcell"]')[1]
+    await cell.trigger('contextmenu')
+    await nextTick()
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'))
+    expect(items.map((el) => el.querySelector('.ux-menu__item-label')?.textContent?.trim())).toEqual([
+      '复制单元格',
+      '复制整行',
+      '复制本列',
+    ])
+
+    items[0].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('10'))
+
+    await cell.trigger('contextmenu')
+    await nextTick()
+    document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')[1].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('1\t10'))
+
+    await cell.trigger('contextmenu')
+    await nextTick()
+    document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]')[2].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('30\n10\n\n20'))
+
+    closeContextMenu()
+    host.unmount()
+  })
+
+  it('列级 copyText 覆盖复制取值（显示仍是 display）', async () => {
+    const writeText = stubClipboard()
+    const wrapper = await mountTable({
+      columns: [
+        { name: 'id' },
+        { name: 'score', copyText: (v: unknown) => `score=${String(v)}` },
+      ],
+      rows: [[1, 10]],
+    })
+
+    await bodyRows(wrapper)[0].findAll('[role="gridcell"]')[1].trigger('click')
+    await keydownCtrlC(wrapper)
+    expect(writeText).toHaveBeenLastCalledWith('score=10')
+    // 渲染不受 copyText 影响
+    expect(rowTexts(wrapper)[0][1]).toBe('10')
+  })
+})
+
+

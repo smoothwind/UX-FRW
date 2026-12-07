@@ -142,3 +142,106 @@ describe('LogPanel', () => {
     expect(wrapper.find('.ux-log__empty').text()).toBe('暂无日志')
   })
 })
+
+describe('LogPanel 复制', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0)
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  function stubClipboard() {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    return writeText
+  }
+
+  async function mountWithHost() {
+    const { UxContextMenuHost } = await import('@ux/components')
+    const panel = await mountPanel()
+    const host = mount(UxContextMenuHost, { attachTo: document.body })
+    return { ...panel, host }
+  }
+
+  it('行右键：复制此条日志（时间 [级别] 标题 + 详情）', async () => {
+    const writeText = stubClipboard()
+    const { wrapper, host } = await mountWithHost()
+
+    await rows(wrapper)[0].trigger('contextmenu')
+    await nextTick()
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'))
+    expect(items.map((el) => el.querySelector('.ux-menu__item-label')?.textContent?.trim())).toEqual([
+      '复制此条日志',
+      '复制日志详情',
+    ])
+
+    items[0].click()
+    await vi.waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        '09:05:07 [INFO] 连接已建立\nhost=127.0.0.1\nport=3306',
+      ),
+    )
+    host.unmount()
+  })
+
+  it('行内 Ctrl+C 复制该条；有文本选区时放行原生复制', async () => {
+    const writeText = stubClipboard()
+    const { wrapper } = await mountPanel()
+
+    await rows(wrapper)[1].trigger('keydown', { key: 'c', ctrlKey: true })
+    expect(writeText).toHaveBeenLastCalledWith('09:05:07 [WARN] 慢查询 1.2s')
+
+    writeText.mockClear()
+    vi.spyOn(window, 'getSelection').mockReturnValue({
+      toString: () => 'selected',
+    } as unknown as Selection)
+    await rows(wrapper)[1].trigger('keydown', { key: 'c', ctrlKey: true })
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('工具栏复制全部：按当前级别过滤集输出，行间换行', async () => {
+    const writeText = stubClipboard()
+    const { wrapper } = await mountPanel()
+
+    await wrapper.find('button[aria-label="复制全部"]').trigger('click')
+    expect(writeText).toHaveBeenLastCalledWith(
+      '09:05:07 [INFO] 连接已建立\nhost=127.0.0.1\nport=3306\n09:05:07 [WARN] 慢查询 1.2s\n09:05:07 [ERROR] SQL 执行失败\nError: duplicate key',
+    )
+
+    // 过滤到「错误」后只复制一条
+    await wrapper.findAll('[role="radio"]')[1].trigger('click')
+    await nextTick()
+    await wrapper.find('button[aria-label="复制全部"]').trigger('click')
+    expect(writeText).toHaveBeenLastCalledWith(
+      '09:05:07 [ERROR] SQL 执行失败\nError: duplicate key',
+    )
+  })
+
+  it('展开详情右键复制详情；无详情条目该项禁用', async () => {
+    const writeText = stubClipboard()
+    const { wrapper, host } = await mountWithHost()
+
+    // 无 detail 的行：复制详情禁用
+    await rows(wrapper)[1].trigger('contextmenu')
+    await nextTick()
+    let items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'))
+    expect(items[1].disabled).toBe(true)
+
+    await rows(wrapper)[0].trigger('click')
+    await nextTick()
+    await wrapper.find('.ux-log__detail').trigger('contextmenu')
+    await nextTick()
+    items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menu"] [role="menuitem"]'))
+    items[1].click()
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('host=127.0.0.1\nport=3306'))
+
+    host.unmount()
+  })
+})

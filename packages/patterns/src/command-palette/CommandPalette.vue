@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { UxIcon, UxKbd } from '@ux/components'
+import type { IconId } from '@ux/components'
 import { useFocusTrap } from '@ux/composables'
 import {
   commandVersion,
@@ -177,7 +178,7 @@ defineExpose({ open: () => setOpen(true), close })
             @mousemove="activeIndex = i"
             @click="run(c)"
           >
-            <UxIcon v-if="c.icon" :name="c.icon" />
+            <UxIcon v-if="c.icon" :name="c.icon as IconId" />
             <span class="ux-cmdk__item-label">{{ labelOf(c) }}</span>
             <span v-if="c.category" class="ux-cmdk__item-cat">{{ c.category }}</span>
             <UxKbd v-if="c.shortcut" :keys="c.shortcut" />

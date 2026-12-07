@@ -25,9 +25,10 @@ export type { Preferences, PreferencesOptions } from './preferences'
 export { createI18n, provideI18n, useI18n, tryUseI18n } from './i18n'
 export type { I18nInstance, I18nOptions, MessageTree } from './i18n'
 
-export { setPlatformAdapter, getPlatformAdapter, createWebWindowControls, createWebWindowPlacement } from './platform'
+export { setPlatformAdapter, getPlatformAdapter, createWebWindowControls, createWebWindowPlacement, createWebClipboard } from './platform'
 export type {
   PlatformAdapter,
+  ClipboardAdapter,
   WindowControls,
   WindowPlacement,
   DesiredWindowBounds,
@@ -36,6 +37,8 @@ export type {
   ToastIdentityOptions,
   SafeAreaInsets,
 } from './platform'
+
+export { copyText } from './clipboard'
 
 export { checkViewportHealth, installViewportHealthWatch } from './viewport'
 export type { ViewportHealthReport, ViewportHealthWatchOptions } from './viewport'

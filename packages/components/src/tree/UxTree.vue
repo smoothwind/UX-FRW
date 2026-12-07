@@ -1,6 +1,10 @@
 ﻿<script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
+import { copyText, tryUseI18n } from '@ux/services'
 import UxIcon from '../icon/UxIcon.vue'
+import { openContextMenu } from '../context-menu/service'
+import type { MenuItem } from '../menu/types'
+import { notify } from '../toast/service'
 import type {
   DropPosition,
   NodeContextMenuPayload,
@@ -22,10 +26,17 @@ const props = withDefaults(
     lazyLoad?: (node: TreeNodeData) => Promise<TreeNodeData[]>
     /** 拖拽防守式校验：返回 false 拒绝投放（组件另自查：拖到自身/自身子孙必拒） */
     canDrop?: (dragId: string, targetId: string, position: DropPosition) => boolean
+    /**
+     * 内置右键菜单：缺省注入「复制节点名」（与 Ctrl+C 同语义）；
+     * 传 false 关闭内置菜单，节点右键完全交给 node-contextmenu 事件。
+     */
+    copyMenu?: boolean
+    /** 自定义右键菜单项：提供后替代默认「复制节点名」项 */
+    contextMenu?: (node: TreeNodeData) => MenuItem[]
     /** 无障碍名称（红线 10） */
     ariaLabel?: string
   }>(),
-  { modelValue: null, expanded: () => [], filter: '' },
+  { modelValue: null, expanded: () => [], filter: '', copyMenu: true },
 )
 
 const emit = defineEmits<{
@@ -35,6 +46,13 @@ const emit = defineEmits<{
   'node-move': [payload: NodeMovePayload]
   'node-dblclick': [payload: NodeDblclickPayload]
 }>()
+
+const i18n = tryUseI18n()
+function tr(key: string, fallback: string): string {
+  if (!i18n) return fallback
+  const value = i18n.t(key)
+  return value === key ? fallback : value
+}
 
 /** 懒加载结果缓存（组件内持有，不回写 props.items——数据单向） */
 const lazyCache = ref(new Map<string, TreeNodeData[]>())
@@ -157,6 +175,16 @@ function onKeydown(e: KeyboardEvent): void {
   const row = flatRows.value[visibleIndex(id)]
   if (!row) return
   const k = e.key
+  const isCopy =
+    (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === 'c' || k === 'C')
+  if (isCopy) {
+    // 有文本选区 → 放行浏览器原生复制；禁用节点不接管
+    if ((window.getSelection()?.toString() ?? '').length > 0 || row.node.disabled) return
+    e.preventDefault()
+    e.stopPropagation()
+    void copyNodeText(row.node)
+    return
+  }
   if (k === 'ArrowDown') {
     e.preventDefault()
     focusMove(id, 1)
@@ -265,10 +293,39 @@ function onDragEnd(): void {
   dropMarker.value = null
 }
 
+/* ---------- 复制（节点名；业务可用 copyText 覆盖为全路径，如 schema.table） ---------- */
+
+async function copyNodeText(node: TreeNodeData): Promise<void> {
+  const text = node.copyText ?? node.label
+  const ok = await copyText(text)
+  notify({
+    type: ok ? 'success' : 'danger',
+    message: ok
+      ? tr('components.tree.copied', '已复制节点名')
+      : tr('components.tree.copyFailed', '复制失败'),
+  })
+}
+
+function defaultContextMenu(node: TreeNodeData): MenuItem[] {
+  return [
+    {
+      id: 'copy-node',
+      label: tr('components.tree.copyNode', '复制节点名'),
+      shortcut: 'Ctrl+C', // shortcut-exempt 菜单展示提示，非全局快捷键注册
+      run: () => void copyNodeText(node),
+    },
+  ]
+}
+
 function onContextmenu(e: MouseEvent, node: TreeNodeData): void {
   e.preventDefault()
   emit('node-contextmenu', { node, x: e.clientX, y: e.clientY })
+  if (!props.copyMenu) return
+  const items = props.contextMenu ? props.contextMenu(node) : defaultContextMenu(node)
+  if (items.length > 0) openContextMenu(e, items)
 }
+
+defineExpose({ copyNode: copyNodeText })
 
 function onDblclick(e: MouseEvent, node: TreeNodeData): void {
   emit('node-dblclick', { node, event: e })

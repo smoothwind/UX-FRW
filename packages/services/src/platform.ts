@@ -27,6 +27,19 @@ export interface PlatformAdapter {
    * （移动端规范 §3.3/§8）。web 无需实现。
    */
   safeAreaInsets?(): Promise<SafeAreaInsets>
+  /**
+   * 剪贴板能力（宿主扩展位）：桌面宿主用 Tauri clipboard 插件 / Electron clipboard
+   * （非聚焦/权限场景与多格式的唯一可靠出口）；web 可省略，copyText 降级到
+   * navigator.clipboard（见 services/clipboard.ts）。
+   */
+  clipboard?: ClipboardAdapter
+}
+
+/** 剪贴板适配器契约（纯文本；失败抛错，由 copyText 降级链承接） */
+export interface ClipboardAdapter {
+  writeText(text: string): Promise<void>
+  /** 读取纯文本（可选）；权限不可用时抛错 */
+  readText?(): Promise<string>
 }
 
 /** 安全区四边数值（与 @ux/tokens SafeAreaInsets 结构对齐，避免跨包依赖） */
@@ -156,5 +169,21 @@ export function createWebWindowPlacement(): WindowPlacement {
   return {
     placeToCursorDisplay: () => Promise.resolve(),
     resyncBounds: () => Promise.resolve(),
+  }
+}
+
+/**
+ * 浏览器剪贴板实现（web 宿主可直接注入 PlatformAdapter.clipboard）。
+ * navigator.clipboard 在非聚焦/无权限场景可能拒绝——降级与 execCommand 兜底
+ * 统一在 copyText（services/clipboard.ts）处理，本实现保持契约纯净。
+ */
+export function createWebClipboard(): ClipboardAdapter {
+  return {
+    writeText(text: string): Promise<void> {
+      return navigator.clipboard.writeText(text)
+    },
+    readText(): Promise<string> {
+      return navigator.clipboard.readText()
+    },
   }
 }

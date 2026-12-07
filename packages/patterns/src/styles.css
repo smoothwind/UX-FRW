@@ -369,6 +369,11 @@
   border-radius: var(--ux-radius-sm);
 }
 
+.ux-dt:focus-visible {
+  outline: var(--ux-focus-width) solid var(--ux-focus-ring);
+  outline-offset: calc(-1 * var(--ux-focus-width));
+}
+
 .ux-dt__head {
   position: sticky;
   top: 0;
@@ -464,6 +469,12 @@
   background: var(--ux-bg-hover);
 }
 
+.ux-dt__row.is-selected,
+.ux-dt__row.is-selected:hover {
+  background: var(--ux-accent-subtle);
+  color: var(--ux-accent-fg);
+}
+
 .ux-dt__td {
   flex: none;
   display: flex;
@@ -475,6 +486,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   border-right: 1px solid var(--ux-border);
+}
+
+.ux-dt__td.is-active {
+  color: var(--ux-accent-fg);
+  background: var(--ux-accent-subtle);
+  outline: var(--ux-focus-width) solid var(--ux-focus-ring);
+  outline-offset: calc(-1 * var(--ux-focus-width));
 }
 
 .ux-dt__td--right {

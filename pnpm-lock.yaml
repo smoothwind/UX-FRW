@@ -260,6 +260,9 @@ importers:
       '@ux/composables':
         specifier: workspace:*
         version: link:../composables
+      '@ux/services':
+        specifier: workspace:*
+        version: link:../services
       '@ux/tokens':
         specifier: workspace:*
         version: link:../tokens
@@ -290,9 +293,6 @@ importers:
 
   packages/services:
     dependencies:
-      '@ux/components':
-        specifier: workspace:*
-        version: link:../components
       vue:
         specifier: ^3.5.13
         version: 3.5.44(typescript@5.9.3)

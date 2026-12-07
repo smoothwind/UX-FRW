@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { UxButton, UxChip, UxIcon, UxSegmented, type IconId, type SegmentedOption } from '@ux/components'
-import type { ActivityLog, LogLevel } from '@ux/composables'
-import { tryUseI18n } from '@ux/services'
+import {
+  UxButton,
+  UxChip,
+  UxIcon,
+  UxSegmented,
+  notify,
+  openContextMenu,
+  type IconId,
+  type SegmentedOption,
+} from '@ux/components'
+import type { ActivityLog, LogEntry, LogLevel } from '@ux/composables'
+import { copyText, tryUseI18n } from '@ux/services'
 
 const props = defineProps<{
   /** useActivityLog 实例（entries / unreadErrors / clear） */
@@ -63,6 +72,7 @@ function onScroll(): void {
 watch(
   () => filtered.value.length,
   () => {
+    // 追加条目只在下沉时滚动；用户已选中的文本不受影响（过滤/清空属显式意图）
     if (autoScroll.value) void nextTick(scrollToBottom)
   },
 )
@@ -77,6 +87,69 @@ onMounted(() => {
   props.log.markOpened()
   void nextTick(scrollToBottom)
 })
+
+/* ---------- 复制（时间 [级别] 标题 + 详情；见设计方案 §4 复制格式约定） ---------- */
+
+function entryText(e: LogEntry): string {
+  const head = `${fmt(e.time)} [${e.level.toUpperCase()}] ${e.title}`
+  return e.detail ? `${head}\n${e.detail}` : head
+}
+
+async function writeClipboard(text: string, okMessage: string): Promise<void> {
+  const ok = await copyText(text)
+  notify({
+    type: ok ? 'success' : 'danger',
+    message: ok ? okMessage : tr('patterns.log.copyFailed', '复制失败'),
+  })
+}
+
+function copyEntry(e: LogEntry): void {
+  void writeClipboard(entryText(e), tr('patterns.log.copiedEntry', '已复制该条日志'))
+}
+
+function copyDetail(e: LogEntry): void {
+  if (!e.detail) return
+  void writeClipboard(e.detail, tr('patterns.log.copiedDetail', '已复制日志详情'))
+}
+
+function copyAll(): void {
+  if (filtered.value.length === 0) return
+  void writeClipboard(
+    filtered.value.map(entryText).join('\n'),
+    tr('patterns.log.copiedAll', '已复制全部日志'),
+  )
+}
+
+function hasTextSelection(): boolean {
+  return (window.getSelection()?.toString() ?? '').length > 0
+}
+
+function onRowKeydown(e: KeyboardEvent, entry: LogEntry): void {
+  const isCopy =
+    (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C')
+  if (!isCopy || hasTextSelection()) return
+  e.preventDefault()
+  e.stopPropagation()
+  copyEntry(entry)
+}
+
+function onRowContext(e: MouseEvent, entry: LogEntry): void {
+  e.preventDefault()
+  openContextMenu(e, [
+    {
+      id: 'copy-entry',
+      label: tr('patterns.log.copyEntry', '复制此条日志'),
+      shortcut: 'Ctrl+C', // shortcut-exempt 菜单展示提示，非全局快捷键注册
+      run: () => copyEntry(entry),
+    },
+    {
+      id: 'copy-detail',
+      label: tr('patterns.log.copyDetail', '复制日志详情'),
+      disabled: !entry.detail,
+      run: () => copyDetail(entry),
+    },
+  ])
+}
 </script>
 
 <template>
@@ -85,6 +158,14 @@ onMounted(() => {
       <UxSegmented v-model="level" size="sm" aria-label="级别过滤" :options="levelOptions" />
       <span class="ux-spacer" />
       <UxChip tone="neutral">{{ filtered.length }}</UxChip>
+      <UxButton
+        size="sm"
+        variant="ghost"
+        icon="act-copy"
+        :label="tr('patterns.log.copyAll', '复制全部')"
+        :disabled="filtered.length === 0"
+        @click="copyAll"
+      />
       <UxButton
         size="sm"
         :variant="autoScroll ? 'secondary' : 'ghost'"
@@ -104,8 +185,10 @@ onMounted(() => {
           :role="e.detail ? 'button' : undefined"
           :tabindex="e.detail ? 0 : undefined"
           @click="e.detail && toggleDetail(e.id)"
+          @keydown="onRowKeydown($event, e)"
           @keydown.enter="e.detail && toggleDetail(e.id)"
           @keydown.space.prevent="e.detail && toggleDetail(e.id)"
+          @contextmenu="onRowContext($event, e)"
         >
           <UxIcon :name="LEVEL_ICON[e.level]" class="ux-log__icon" />
           <span class="ux-log__time">{{ fmt(e.time) }}</span>
@@ -116,7 +199,11 @@ onMounted(() => {
             class="ux-log__caret"
           />
         </div>
-        <pre v-if="e.detail && expanded.has(e.id)" class="ux-log__detail">{{ e.detail }}</pre>
+        <pre
+          v-if="e.detail && expanded.has(e.id)"
+          class="ux-log__detail"
+          @contextmenu="onRowContext($event, e)"
+        >{{ e.detail }}</pre>
       </template>
     </div>
   </div>

@@ -14,6 +14,11 @@ export interface TreeNodeData {
   /** 未读计数角标（缺省或 0 不显示，>99 显示 99+） */
   badge?: number
   disabled?: boolean
+  /**
+   * 复制取值（Ctrl+C / 右键「复制节点名」）；缺省用 label。
+   * 业务可传限定名/全路径（如 schema.table），与树展示文案解耦。
+   */
+  copyText?: string
 }
 
 export type DropPosition = 'before' | 'after' | 'inside'
