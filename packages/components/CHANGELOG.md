@@ -1,5 +1,60 @@
 # @ux/components
 
+## 0.5.0
+
+### Minor Changes
+
+- 420a0a3: feat(services): 剪贴板统一出口 copyText（Ctrl+C / 右键复制基础设施）
+  
+  - services 新增 `copyText`（降级链：`PlatformAdapter.clipboard` → `navigator.clipboard` → execCommand）与 `createWebClipboard`；`PlatformAdapter` 增 `clipboard` 能力位
+  - 依赖方向修复：services 解除对 components 的反向依赖（`Command.icon` 收敛为 `string`），components 正式依赖 services（遵守依赖铁律）
+  - `UxDataTable`：活动单元格 + roving 键盘（↑↓←→/Home/End）；Ctrl+C（焦点守卫，有选区放行原生）；右键复制单元格/整行/本列 + 表头复制列名/本列值；`selectable` 行多选；双击复制整行；列级 `copyText` 覆盖复制取值；虚拟滚动复制取数据矩阵
+  - `LogPanel`：行右键「复制此条日志/详情」+ 行内 Ctrl+C + 工具栏「复制全部」（当前过滤集）；追加日志不破坏已有文本选区
+  - `UxTree`：节点 Ctrl+C 复制 `copyText ?? label`（`user-select: none` 下唯一可行路径）；右键默认注入「复制节点名」菜单（`copyMenu=false` 关闭，`contextMenu(node)` 自定义）
+  - `ErrorState` 复制详情改为走 `copyText`
+  - 设计文档新增 §6.6.11 复制交互约定（格式 / Ctrl+C 本地接管红线 / 虚拟滚动 / 移动端）；README 组件表同步
+  - 单测 +22（剪贴板降级链 6、表格复制 8、日志复制 4、树复制 4），全量 436 通过
+- 5eb729d: feat(composables): 新增 useNotify / useConfirm（改进提案 P1-2）
+  
+  - useNotify：headless 通知队列（实例级，适配 Tauri 多窗口每窗口一份）+ notifyOnce(key, windowMs=5000) 去重 + 主体 onClick 点击回调 + duration<=0 常驻档
+  - useConfirm：Promise 化确认框 headless 状态机，confirm() 返回 Promise<boolean>，Esc=取消（规则 8）；新请求顶替未结算旧请求按取消结算；作用域卸载时结算 pending 防 await 悬挂；视图可用 UxDialog 组装
+  - @ux/components 的 toast service 重构为 useNotify 转发层（核心下沉到 composables，依赖单向 components → composables）：notify / notifyOnce / dismissToast / toastState 对外 API 不变，ToastHost 渲染不变
+  - UxToastHost 新增主体 onClick 绑定（ux-toast--clickable 指针样式）；动作按钮点击 .stop 阻断冒泡，不重复触发 onClick
+  - 单测 +14（composables 9 + ToastHost 2 + 去重/竞态覆盖）
+- 0171392: feat(components): 补齐表单控件组五件（设计方案 §6.3 规格落地，改进提案 P1-1 首批）
+  
+  - UxCheckbox：原生 checkbox 底座，半选（indeterminate 横杠）+ hint/error + aria-invalid
+  - UxSwitch：role=switch 轨道滑块，Space 切换零 JS 状态机
+  - UxTextarea：UxInput 同构包装（label 关联 / placeholder / rows / maxlength）
+  - UxSelect：原生 select 底座 + 注册表 chevron 装饰（键盘与触屏行为零实现）
+  - UxSlider：原生 range + 填充轨道（--ux-slider-fill）+ showValue 当前值 output
+  - tokens 新增触控档：pointer:coarse 下 --ux-control-h-* 整档提升为 36/44/48（桌面零影响；移动端设计规范 §3.2 首项落地）
+
+### Patch Changes
+
+- 43ab6aa: feat(composables): 复制纪律原语与静态检查（check-copy）
+  
+  - composables 新增 `useCopyHotkey` / `handleCopyShortcut` / `isCopyShortcut` / `isEditableTarget` / `hasTextSelection`；`services` 快捷键的编辑态判定改为复用同一实现（依赖方向 services → composables）
+  - services 新增复制格式原语 `formatCopyCell` / `formatCopyRow` / `formatCopyRows` / `formatCopyColumn` / `formatClockTime` / `formatLogEntry` / `formatLogEntries`
+  - `UxDataTable` / `LogPanel` / `UxTree` 与 playground 示例改用原语（行为不变，消除三处重复实现）
+  - 新增 `scripts/check-copy.mjs`（CP1 剪贴板唯一出口 / CP2 禁手写 Ctrl+C / CP3 格式原语 / CP4 菜单提示豁免 / CP5 提示 i18n / CP6 非键盘入口）并接入 `pnpm check`
+  - `check-shortcuts` 新增 S3：命令注册占用保留键位 = 错误（`shortcut-exempt` 对全局注册无效）
+  - 新增共享契约测试 `test-utils/copyContract.ts`（每个可复制组件跑同一套 Ctrl+C 断言）
+  - 新增 `scripts/check-changeset.mjs`：PR 改 `packages/*/src` 未附 changeset 即失败
+  - 文档：设计方案 §6.1/§6.6.11/§7、PRINCIPLES、README、CONTRIBUTING 同步
+- Updated dependencies [420a0a3]
+- Updated dependencies [5eb729d]
+- Updated dependencies [43ab6aa]
+- Updated dependencies [0171392]
+- Updated dependencies [d12eb9d]
+- Updated dependencies [29d0af7]
+- Updated dependencies [f18555b]
+- Updated dependencies [dca450b]
+- Updated dependencies [8a6e9c5]
+  - @ux/services@0.3.0
+  - @ux/composables@0.2.0
+  - @ux/tokens@0.3.0
+
 ## 0.4.0
 
 ### Minor Changes
