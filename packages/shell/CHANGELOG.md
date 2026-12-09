@@ -1,5 +1,19 @@
 # @ux/shell
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [420a0a3]
+- Updated dependencies [5eb729d]
+- Updated dependencies [43ab6aa]
+- Updated dependencies [0171392]
+- Updated dependencies [29d0af7]
+- Updated dependencies [f18555b]
+  - @ux/services@0.3.0
+  - @ux/components@0.5.0
+  - @ux/composables@0.2.0
+
 ## 0.1.3
 
 ### Patch Changes
